@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
+import { Link } from 'react-router-dom'
 import type { MasjidWithDistance } from '@/types/masjid'
-import { formatDistance } from '@/lib/geo'
+import { formatDistance, directionsUrl } from '@/lib/geo'
 
 const MAIN_MASJID_ID = 'dawa-kasaragod-town'
 
@@ -31,11 +32,16 @@ const userIcon = L.divIcon({
 
 function FitBounds({ positions }: { positions: [number, number][] }) {
   const map = useMap()
+  // Refit only when the set of visible points actually changes, not on every
+  // re-render (e.g. when distances arrive) — otherwise it fights user panning.
+  const key = positions.map((p) => p.join(',')).join('|')
   useEffect(() => {
-    if (positions.length > 0) {
-      map.fitBounds(L.latLngBounds(positions), { padding: [40, 40] })
+    if (positions.length === 1) {
+      map.setView(positions[0], 15)
+    } else if (positions.length > 1) {
+      map.fitBounds(L.latLngBounds(positions), { padding: [40, 40], maxZoom: 15 })
     }
-  }, [map, positions])
+  }, [map, key]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 
@@ -55,7 +61,7 @@ export function MapView({ masjids, userLocation }: MapViewProps) {
   const center: [number, number] = [12.55, 74.97]
 
   return (
-    <div className="rounded-lg border border-border overflow-hidden" style={{ height: '380px' }}>
+    <div className="rounded-lg border border-border overflow-hidden h-64 sm:h-[380px] relative z-0">
       <MapContainer center={center} zoom={10} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -74,12 +80,22 @@ export function MapView({ masjids, userLocation }: MapViewProps) {
                     {formatDistance(m.distance)} away
                   </p>
                 )}
-                <a
-                  href={`/masjid/${m.id}`}
-                  style={{ fontSize: '13px', color: '#0f172a', fontWeight: '500', textDecoration: 'underline' }}
-                >
-                  View details →
-                </a>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  <Link
+                    to={`/masjid/${m.id}`}
+                    style={{ fontSize: '13px', color: '#0f172a', fontWeight: '500', textDecoration: 'underline' }}
+                  >
+                    Details →
+                  </Link>
+                  <a
+                    href={directionsUrl(m.lat, m.lng)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: '13px', color: '#0f172a', fontWeight: '500', textDecoration: 'underline' }}
+                  >
+                    Directions
+                  </a>
+                </div>
               </div>
             </Popup>
           </Marker>

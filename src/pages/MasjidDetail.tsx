@@ -1,4 +1,4 @@
-import { useParams, Link, Navigate } from 'react-router-dom'
+import { useParams, Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import {
   ArrowLeft,
@@ -15,11 +15,29 @@ import { masjids } from '@/data/masjids'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { getUserLocation, haversineDistance, formatDistance } from '@/lib/geo'
+import { getUserLocation, haversineDistance, formatDistance, directionsUrl as buildDirectionsUrl } from '@/lib/geo'
 
 export function MasjidDetail() {
   const { id } = useParams<{ id: string }>()
   const masjid = masjids.find((m) => m.id === id)
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // If the user came here from inside the app, go back in history so the list
+  // keeps its filters and scroll position. Direct visits fall back to "/".
+  const goBack = (e: React.MouseEvent) => {
+    if (location.key !== 'default') {
+      e.preventDefault()
+      navigate(-1)
+    }
+  }
+
+  useEffect(() => {
+    if (!masjid) return
+    const prev = document.title
+    document.title = `${masjid.name} — Salafi Masjids Kasaragod`
+    return () => { document.title = prev }
+  }, [masjid])
 
   const [distance, setDistance] = useState<number | null>(null)
   const [geoStatus, setGeoStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
@@ -42,7 +60,7 @@ export function MasjidDetail() {
   if (!masjid) return <Navigate to="/" replace />
 
   const mapsUrl = masjid.mapsUrl ?? `https://www.google.com/maps/search/?api=1&query=${masjid.lat},${masjid.lng}`
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${masjid.lat},${masjid.lng}`
+  const directionsUrl = buildDirectionsUrl(masjid.lat, masjid.lng)
   const embedUrl = `https://maps.google.com/maps?q=${masjid.lat},${masjid.lng}&hl=en&z=16&output=embed`
 
   return (
@@ -51,7 +69,7 @@ export function MasjidDetail() {
       <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
           <Button asChild variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground">
-            <Link to="/">
+            <Link to="/" onClick={goBack}>
               <ArrowLeft className="h-4 w-4" />
               All Masjids
             </Link>
@@ -105,6 +123,17 @@ export function MasjidDetail() {
             )}
           </div>
         </div>
+
+        <Button
+          asChild
+          size="lg"
+          className="w-full sm:w-auto gap-2 bg-amber-600 hover:bg-amber-700 text-white dark:bg-amber-500 dark:hover:bg-amber-600"
+        >
+          <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
+            <Navigation className="h-4 w-4" />
+            Get Directions
+          </a>
+        </Button>
 
         {/* Description */}
         {masjid.description && (
@@ -232,7 +261,7 @@ export function MasjidDetail() {
         {/* Back link */}
         <div className="pt-2 pb-6">
           <Button asChild variant="ghost" className="gap-2 text-muted-foreground hover:text-foreground">
-            <Link to="/">
+            <Link to="/" onClick={goBack}>
               <ArrowLeft className="h-4 w-4" />
               Back to all masjids
             </Link>

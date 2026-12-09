@@ -65,19 +65,56 @@ export function getOSMTile(lat: number, lng: number, zoom = 15) {
   }
 }
 
+export function directionsUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+
+function geolocationErrorMessage(err: GeolocationPositionError): string {
+  switch (err.code) {
+    case err.PERMISSION_DENIED:
+      return 'Location permission denied. Enable it in your browser settings.';
+    case err.POSITION_UNAVAILABLE:
+      return 'Your location is unavailable right now.';
+    case err.TIMEOUT:
+      return 'Finding your location took too long.';
+    default:
+      return 'Could not get your location.';
+  }
+}
+
+// Shared across pages so moving between Home and a masjid page
+// doesn't trigger a second slow GPS lookup.
+const CACHE_MS = 5 * 60 * 1000;
+let cached: { coords: GeolocationCoordinates; at: number } | null = null;
+let pending: Promise<GeolocationCoordinates> | null = null;
+
+export function getCachedLocation(): GeolocationCoordinates | null {
+  return cached && Date.now() - cached.at < CACHE_MS ? cached.coords : null;
+}
+
 /**
  * Get user geolocation as a promise.
  */
 export function getUserLocation(): Promise<GeolocationCoordinates> {
-  return new Promise((resolve, reject) => {
+  const hit = getCachedLocation();
+  if (hit) return Promise.resolve(hit);
+  if (pending) return pending;
+
+  pending = new Promise<GeolocationCoordinates>((resolve, reject) => {
     if (!navigator.geolocation) {
-      reject(new Error('Geolocation is not supported by your browser.'));
+      reject(new Error('Location is not supported by your browser.'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve(pos.coords),
-      (err) => reject(new Error(err.message)),
+      (pos) => {
+        cached = { coords: pos.coords, at: Date.now() };
+        resolve(pos.coords);
+      },
+      (err) => reject(new Error(geolocationErrorMessage(err))),
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
+  }).finally(() => {
+    pending = null;
   });
+  return pending;
 }

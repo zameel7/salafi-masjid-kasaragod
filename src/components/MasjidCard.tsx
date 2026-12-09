@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
-import { MapPin, Phone, User, Calendar, Navigation } from 'lucide-react'
+import { MapPin, Phone, User, Calendar, Navigation, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { formatDistance, getOSMTile } from '@/lib/geo'
+import { formatDistance, getOSMTile, directionsUrl } from '@/lib/geo'
 import type { MasjidWithDistance } from '@/types/masjid'
 
 interface MasjidCardProps {
@@ -12,13 +11,15 @@ interface MasjidCardProps {
 
 export function MasjidCard({ masjid }: MasjidCardProps) {
   return (
-    <Card className="group flex flex-col overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card border-border/60">
+    // The title link is stretched over the whole card (after:absolute inset-0)
+    // so any tap opens details; real controls sit above it with relative z-10.
+    <Card className="group relative flex flex-col overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 bg-card border-border/60 focus-within:ring-2 focus-within:ring-ring">
       {/* Thumbnail */}
-      <div className="relative h-36 overflow-hidden bg-muted">
+      <div className="relative h-32 overflow-hidden bg-muted">
         {masjid.imageUrl ? (
           <img
             src={masjid.imageUrl}
-            alt={masjid.name}
+            alt=""
             className="w-full h-full object-cover"
             loading="lazy"
           />
@@ -55,11 +56,16 @@ export function MasjidCard({ masjid }: MasjidCardProps) {
         </div>
       </div>
 
-      <CardContent className="flex-1 pt-5 pb-3">
+      <CardContent className="flex-1 pt-4 pb-3">
         {/* Name */}
-        <div className="mb-3">
-          <h3 className="text-base font-semibold text-foreground leading-tight group-hover:text-muted-foreground transition-colors">
-            {masjid.name}
+        <div className="mb-2">
+          <h3 className="text-base font-semibold text-foreground leading-tight">
+            <Link
+              to={`/masjid/${masjid.id}`}
+              className="outline-none after:absolute after:inset-0 after:content-['']"
+            >
+              {masjid.name}
+            </Link>
           </h3>
           {masjid.nameAr && (
             <p className="font-arabic text-base text-muted-foreground mt-0.5 text-right leading-relaxed">
@@ -92,7 +98,7 @@ export function MasjidCard({ masjid }: MasjidCardProps) {
           {masjid.phone && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Phone className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-500" />
-              <a href={`tel:${masjid.phone}`} className="hover:text-foreground transition-colors">
+              <a href={`tel:${masjid.phone}`} className="relative z-10 hover:text-foreground transition-colors">
                 {masjid.phone}
               </a>
             </div>
@@ -116,12 +122,19 @@ export function MasjidCard({ masjid }: MasjidCardProps) {
         )}
       </CardContent>
 
-      <CardFooter className="pt-3 border-t border-border/50">
-        <Button asChild variant="ghost" size="sm" className="w-full font-medium">
-          <Link to={`/masjid/${masjid.id}`}>
-            View Details →
-          </Link>
-        </Button>
+      <CardFooter className="pt-3 border-t border-border/50 flex items-center justify-between gap-2">
+        <a
+          href={directionsUrl(masjid.lat, masjid.lng)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="relative z-10 inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-medium bg-foreground text-background hover:opacity-85 transition-opacity"
+        >
+          <Navigation className="h-3.5 w-3.5" />
+          Directions
+        </a>
+        <span className="inline-flex items-center gap-0.5 text-sm text-muted-foreground group-hover:text-foreground transition-colors">
+          Details <ChevronRight className="h-4 w-4" />
+        </span>
       </CardFooter>
     </Card>
   )

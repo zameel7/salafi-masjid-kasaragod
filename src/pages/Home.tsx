@@ -1,17 +1,34 @@
 import { useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { Navigation, MapPin, ArrowRight, Moon, FacebookIcon, InstagramIcon, YoutubeIcon } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Navigation, MapPin, ChevronRight, FacebookIcon, InstagramIcon, YoutubeIcon } from 'lucide-react'
 import { MasjidList } from '@/components/MasjidList'
 import { SearchFilter } from '@/components/SearchFilter'
 import { NearbyFinder } from '@/components/NearbyFinder'
 import { MapView } from '@/components/MapView'
 import { masjids, areas } from '@/data/masjids'
-import { formatDistance, getOSMTile } from '@/lib/geo'
+import { formatDistance, getOSMTile, directionsUrl } from '@/lib/geo'
+import { normalizeSearch } from '@/lib/utils'
 import type { MasjidWithDistance } from '@/types/masjid'
 
 export function Home() {
-  const [query, setQuery] = useState('')
-  const [selectedArea, setSelectedArea] = useState<string | null>(null)
+  // Filters live in the URL so Back from a masjid page keeps them.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const query = searchParams.get('q') ?? ''
+  const selectedArea = searchParams.get('area')
+  const updateParam = (key: string, value: string | null) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
+  }
+  const setQuery = (q: string) => updateParam('q', q)
+  const setSelectedArea = (area: string | null) => updateParam('area', area)
+  const clearFilters = () => setSearchParams({}, { replace: true })
   const [distances, setDistances] = useState<Map<string, number>>(new Map())
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
 
@@ -37,13 +54,11 @@ export function Home() {
   const nearest = distances.size > 0 ? sorted[0] : null
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim()
+    const q = normalizeSearch(query)
     return sorted.filter((m) => {
       const matchesQuery =
         !q ||
-        m.name.toLowerCase().includes(q) ||
-        m.area.toLowerCase().includes(q) ||
-        m.address.toLowerCase().includes(q)
+        normalizeSearch(`${m.name} ${m.area} ${m.address}`).includes(q)
       const matchesArea = !selectedArea || m.area === selectedArea
       return matchesQuery && matchesArea
     })
@@ -64,32 +79,13 @@ export function Home() {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <Link
-          to="/eid"
-          className="flex items-center justify-between rounded-lg border border-green-200 bg-green-50 px-4 py-3 hover:bg-green-100 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <Moon className="h-4 w-4 text-green-700 shrink-0" />
-            <div>
-              <span className="font-semibold text-green-900 text-sm">Eid ul Adha · 2026</span>
-              <span className="text-green-700 text-sm"> — Prayer timings for all masjids</span>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 text-green-700 shrink-0" />
-        </Link>
-
-        <MapView masjids={masjidsWithDistances} userLocation={userLocation} />
-
         <NearbyFinder
           onDistancesReady={setDistances}
           onLocationReady={setUserLocation}
         />
 
         {nearest && (
-          <Link
-            to={`/masjid/${nearest.id}`}
-            className="block rounded-lg border border-border bg-card hover:bg-secondary transition-colors overflow-hidden"
-          >
+          <div className="relative rounded-lg border border-border bg-card hover:bg-secondary transition-colors overflow-hidden focus-within:ring-2 focus-within:ring-ring">
             <div className="flex items-stretch">
               {/* OSM tile thumbnail */}
               <div className="w-28 sm:w-36 shrink-0 relative overflow-hidden bg-muted">
@@ -116,7 +112,12 @@ export function Home() {
                     Nearest Masjid
                   </p>
                   <p className="font-semibold text-foreground leading-tight text-sm sm:text-base truncate">
-                    {nearest.name}
+                    <Link
+                      to={`/masjid/${nearest.id}`}
+                      className="outline-none after:absolute after:inset-0 after:content-['']"
+                    >
+                      {nearest.name}
+                    </Link>
                   </p>
                   <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
                     <MapPin className="h-3 w-3 shrink-0" />
@@ -131,23 +132,20 @@ export function Home() {
                   </div>
                   <div className="flex items-center gap-2">
                     <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${nearest.lat},${nearest.lng}`}
+                      href={directionsUrl(nearest.lat, nearest.lng)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-1 text-xs font-medium bg-foreground text-background px-2.5 py-1 rounded-md hover:opacity-80 transition-opacity"
+                      className="relative z-10 flex items-center gap-1.5 text-sm font-medium bg-foreground text-background h-9 px-3 rounded-md hover:opacity-85 transition-opacity"
                     >
-                      <Navigation className="h-3 w-3" />
+                      <Navigation className="h-3.5 w-3.5" />
                       Take me there
                     </a>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      View details <ArrowRight className="h-3 w-3" />
-                    </span>
+                    <ChevronRight className="hidden sm:block h-4 w-4 text-muted-foreground" />
                   </div>
                 </div>
               </div>
             </div>
-          </Link>
+          </div>
         )}
 
         <SearchFilter
@@ -165,13 +163,15 @@ export function Home() {
           </p>
           {(query || selectedArea) && (
             <button
-              onClick={() => { setQuery(''); setSelectedArea(null) }}
+              onClick={clearFilters}
               className="text-sm text-foreground underline underline-offset-4 hover:text-muted-foreground transition-colors"
             >
               Clear filters
             </button>
           )}
         </div>
+
+        {filtered.length > 0 && <MapView masjids={filtered} userLocation={userLocation} />}
 
         <MasjidList masjids={filtered} emptyMessage="No masjids match your search." />
       </main>
