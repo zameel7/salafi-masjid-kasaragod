@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
+import { MapThumb } from '@/components/MapThumb'
 import { MapPin, Phone, User, Calendar, Navigation, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { formatDistance, getOSMTile, directionsUrl } from '@/lib/geo'
+import { formatDistance, directionsUrl } from '@/lib/geo'
 import type { MasjidWithDistance } from '@/types/masjid'
 
 interface MasjidCardProps {
@@ -23,20 +24,7 @@ export function MasjidCard({ masjid }: MasjidCardProps) {
             className="w-full h-full object-cover"
             loading="lazy"
           />
-        ) : (() => {
-          const { tiles, px, py } = getOSMTile(masjid.lat, masjid.lng)
-          return (
-            <>
-              <div style={{ position: 'absolute', left: `calc(50% - ${px}px)`, top: `calc(50% - ${py}px)`, width: 512, height: 512 }}>
-                {tiles.map((t) => (
-                  <img key={t.url} src={t.url} alt="" loading="lazy"
-                    style={{ position: 'absolute', left: t.left, top: t.top, width: 256, height: 256 }} />
-                ))}
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-            </>
-          )
-        })()}
+        ) : <MapThumb lat={masjid.lat} lng={masjid.lng} name={masjid.name} />}
 
         {/* Distance badge */}
         {masjid.distance !== undefined && (
