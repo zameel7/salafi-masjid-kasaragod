@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { MapThumb } from '@/components/MapThumb'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Navigation, MapPin, ChevronRight, FacebookIcon, InstagramIcon, YoutubeIcon } from 'lucide-react'
 import { MasjidList } from '@/components/MasjidList'
@@ -6,7 +7,7 @@ import { SearchFilter } from '@/components/SearchFilter'
 import { NearbyFinder } from '@/components/NearbyFinder'
 import { MapView } from '@/components/MapView'
 import { masjids, areas } from '@/data/masjids'
-import { formatDistance, getOSMTile, directionsUrl } from '@/lib/geo'
+import { formatDistance, directionsUrl } from '@/lib/geo'
 import { normalizeSearch } from '@/lib/utils'
 import type { MasjidWithDistance } from '@/types/masjid'
 
@@ -89,20 +90,7 @@ export function Home() {
             <div className="flex items-stretch">
               {/* OSM tile thumbnail */}
               <div className="w-28 sm:w-36 shrink-0 relative overflow-hidden bg-muted">
-                {(() => {
-                  const { tiles, px, py } = getOSMTile(nearest.lat, nearest.lng)
-                  return (
-                    <>
-                      <div style={{ position: 'absolute', left: `calc(50% - ${px}px)`, top: `calc(50% - ${py}px)`, width: 512, height: 512 }}>
-                        {tiles.map((t) => (
-                          <img key={t.url} src={t.url} alt="" loading="lazy"
-                            style={{ position: 'absolute', left: t.left, top: t.top, width: 256, height: 256 }} />
-                        ))}
-                      </div>
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
-                    </>
-                  )
-                })()}
+                {<MapThumb lat={nearest.lat} lng={nearest.lng} name={nearest.name} />}
               </div>
 
               {/* Info */}

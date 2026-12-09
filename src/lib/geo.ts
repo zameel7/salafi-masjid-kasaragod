@@ -37,7 +37,13 @@ export function formatDistance(km: number): string {
   return `${km.toFixed(1)} km`;
 }
 
-export function getOSMTile(lat: number, lng: number, zoom = 15) {
+// Keyless raster tile sources, tried in order. OSM first, then the OSM Germany mirror.
+export const TILE_SOURCES: ((z: number, x: number, y: number) => string)[] = [
+  (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+  (z, x, y) => `https://tile.openstreetmap.de/${z}/${x}/${y}.png`,
+]
+
+export function getOSMTile(lat: number, lng: number, zoom = 15, source = 0) {
   const n = Math.pow(2, zoom)
   const xf = ((lng + 180) / 360) * n
   const latRad = (lat * Math.PI) / 180
@@ -51,7 +57,7 @@ export function getOSMTile(lat: number, lng: number, zoom = 15) {
   const ox = px >= 128 ? 0 : -1
   const oy = py >= 128 ? 0 : -1
   const tileUrl = (tx: number, ty: number) =>
-    `https://a.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${tx}/${ty}.png`
+    TILE_SOURCES[Math.min(source, TILE_SOURCES.length - 1)](zoom, tx, ty)
 
   return {
     tiles: [
